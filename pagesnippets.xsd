@@ -47,7 +47,7 @@
 				<xsd:element ref="ps:if" />
 				<xsd:element ref="ps:text" />
 			</xsd:choice>
-			<xsd:attribute name="name" type="xsd:string" use="required"></xsd:attribute>
+			<xsd:attribute name="name" type="xsd:string" use="required" />
 		</xsd:complexType>
 	</xsd:element>
 	<xsd:element name="call-function">
@@ -79,8 +79,8 @@
 	</xsd:element>
 	<xsd:element name="event-handler">
 		<xsd:complexType>
-			<xsd:attribute name="on" type="xsd:string" use="required"></xsd:attribute>
-			<xsd:attribute name="call" type="xsd:string" use="required"></xsd:attribute>
+			<xsd:attribute name="on" type="xsd:string" use="required" />
+			<xsd:attribute name="call" type="xsd:string" use="required" />
 		</xsd:complexType>
 	</xsd:element>
 	<xsd:element name="for-each" type="ps:ctContentList" />
@@ -91,8 +91,8 @@
 			<xsd:sequence>
 				<xsd:element name="param" minOccurs="0" maxOccurs="unbounded">
 					<xsd:complexType>
-						<xsd:attribute type="xsd:string" name="name" use="required"></xsd:attribute>
-						<xsd:attribute type="xsd:string" name="value" use="required"></xsd:attribute>
+						<xsd:attribute type="xsd:string" name="name" use="required" />
+						<xsd:attribute type="xsd:string" name="value" use="required" />
 					</xsd:complexType>
 				</xsd:element>
 			</xsd:sequence>
