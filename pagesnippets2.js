@@ -119,7 +119,7 @@ const pageSnippets = new class
 			{
 				result = result.replace(/[^/]+\/\.\.\//, "");
 			}
-			return result;
+			return result.replace(/^\.\//, "");
 		};
 		/**
 		 * Parses a PageSnippets node. Iterates through all `<ps:snippet>` and `<ps:snippet-group>` nodes.
@@ -143,7 +143,7 @@ const pageSnippets = new class
 							{
 								const snippetKey = `${groupName}/${childNode.getAttribute("name")}`;
 								this.#snippets.set(snippetKey, {
-									source: url,
+									source: normalizePath(url),
 									key: snippetKey,
 									namespace: childNode.firstElementChild.namespaceURI || this.HTML_NAMESPACE_URI,
 									data: childNode.firstElementChild
@@ -192,7 +192,8 @@ const pageSnippets = new class
 				}
 			}
 		};
-		if (Array.from(this.#snippets.values()).some(v => v.source === url))
+		const normalizedUrl = normalizePath(url);
+		if (Array.from(this.#snippets.values()).some(v => v.source === normalizedUrl))
 		{
 			console.debug(`PageSnippet "${url}" is already imported.`);
 			return;
