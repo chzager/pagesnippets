@@ -678,7 +678,7 @@ const pageSnippets = new class
 
 	/**
 	 * Returns a boolean of whether a certain snippet does exist or not.
-	 * @param {string} snippetKey Key of desired snippet. This may be a single string (snippet name including its path), or an array with an item for each path crumb and the snippets name.
+	 * @param {string} snippetKey Key of desired snippet.
 	 * @returns `true` if a snippet with the given key exists, otherwise `false`.
 	 */
 	hasSnippet (snippetKey)
@@ -689,7 +689,7 @@ const pageSnippets = new class
 
 	/**
 	 * Provides data of a snippet.
-	 * @param {string} snippetKey Key of desired snippet. This may be a single string (snippet name including its path), or an array with an item for each path crumb and the snippets name.
+	 * @param {string} snippetKey Key of desired snippet.
 	 * @returns Meta data of the requested snippet.
 	 * @throws A `ReferenceError` if no such snippet exists.
 	 */
