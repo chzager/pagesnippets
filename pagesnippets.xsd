@@ -12,6 +12,11 @@
 						<xsd:attribute type="xsd:string" name="src" use="required" />
 					</xsd:complexType>
 				</xsd:element>
+				<xsd:element name="require">
+					<xsd:complexType>
+						<xsd:attribute type="xsd:string" name="src" use="required" />
+					</xsd:complexType>
+				</xsd:element>
 				<xsd:element ref="ps:snippet" />
 				<xsd:element ref="ps:snippet-group" />
 			</xsd:choice>

@@ -139,6 +139,9 @@ const pageSnippets = new class
 				{
 					switch (childNode.localName)
 					{
+						case "require":
+							await this.import(normalizePath(childNode.getAttribute("src")));
+							break;
 						case "snippet":
 							{
 								const snippetKey = `${groupName}/${childNode.getAttribute("name")}`;
