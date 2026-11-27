@@ -142,6 +142,24 @@ const pageSnippets = new class
 						case "require":
 							await this.import(normalizePath(childNode.getAttribute("src")));
 							break;
+						case "script":
+							const scriptSrc = normalizePath(childNode.getAttribute("src"));
+							if (!document.querySelector(`script[src="${scriptSrc}"]`))
+							{
+								await new Promise((resolve, reject) =>
+								{
+									const scriptElement = document.createElement("script");
+									scriptElement.addEventListener("load", () => resolve());
+									scriptElement.addEventListener("error", (ev) =>
+									{
+										console.error(`Error while loading "${scriptSrc}"\n${this.#traceToString(this.#updateCallHistory(ev.target, url, ""))}`);
+										reject(new Error(`Failed to load script: ${scriptSrc}`));
+									});
+									scriptElement.setAttribute("src", scriptSrc);
+									document.head.appendChild(scriptElement);
+								});
+							}
+							break;
 						case "snippet":
 							{
 								const snippetKey = `${groupName}/${childNode.getAttribute("name")}`;
@@ -168,29 +186,6 @@ const pageSnippets = new class
 								document.head.appendChild(styleNode);
 							}
 							break;
-					}
-				}
-			}
-			// `<ps:script>` nodes are always loaded last.
-			if (groupName === "")
-			{
-				for (const scriptNode of node.getElementsByTagNameNS(this.PS_NAMESPACE_URI, "script"))
-				{
-					const scriptSrc = normalizePath(scriptNode.getAttribute("src"));
-					if (!document.querySelector(`script[src="${scriptSrc}"]`))
-					{
-						await new Promise((resolve, reject) =>
-						{
-							const scriptElement = document.createElement("script");
-							scriptElement.addEventListener("load", () => resolve());
-							scriptElement.addEventListener("error", (event) =>
-							{
-								console.error(`Error while loading "${scriptSrc}"\n${this.#traceToString(this.#updateCallHistory(event.target, url, ""))}`);
-								reject(new Error(`Failed to load script: ${scriptSrc}`));
-							});
-							scriptElement.setAttribute("src", scriptSrc);
-							document.head.appendChild(scriptElement);
-						});
 					}
 				}
 			}
