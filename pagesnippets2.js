@@ -355,7 +355,7 @@ const pageSnippets = new class
 					}
 					else
 					{
-						result = result.replace(str, value.toJSON());
+						result = result.replace(str, value.toISOString());
 					}
 				}
 				else
