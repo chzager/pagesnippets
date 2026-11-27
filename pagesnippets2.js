@@ -265,98 +265,113 @@ const pageSnippets = new class
 			for (const [str, key] of text.matchAll(/\{\{(.*?)\}\}/g))
 			{
 				const value = getObjectValueByPath(data, key) ?? "";
-				if (typeof value === "number")
+				if (sourceNode)
 				{
-					const numberFormat = sourceNode?.attributes.getNamedItem("number-format")?.value;
-					if (!!numberFormat)
+					if (typeof value === "number")
 					{
-						const decimalsFormat = /^\+?[^.]+/.exec(numberFormat)?.[0] ?? "0";
-						const fractionFormat = /\.(.*)$/.exec(numberFormat)?.[1] ?? "";
-						const minimumFractionDigits = Math.max(fractionFormat.replace(/[^0]/g, "").length, 0);
-						const numStr = value.toLocaleString(undefined, {
-							roundingPriority: "lessPrecision",
-							roundingMode: "trunc",
-							useGrouping: numberFormat.includes(","),
-							signDisplay: (numberFormat.includes("+")) ? "always" : "auto",
-							trailingZeroDisplay: (/\.#/.test(numberFormat)) ? "stripIfInteger" : "auto",
-							minimumIntegerDigits: Math.max(decimalsFormat.replace(/[^0]/g, "").length, 1),
-							minimumFractionDigits: minimumFractionDigits,
-							maximumFractionDigits: Math.max(fractionFormat.length, minimumFractionDigits)
-						});
-						result = result.replace(str, numStr);
+						const numberFormat = sourceNode?.attributes.getNamedItem("number-format")?.value;
+						if (!!numberFormat)
+						{
+							const decimalsFormat = /^\+?[^.]+/.exec(numberFormat)?.[0] ?? "0";
+							const fractionFormat = /\.(.*)$/.exec(numberFormat)?.[1] ?? "";
+							const minimumFractionDigits = Math.max(fractionFormat.replace(/[^0]/g, "").length, 0);
+							const numStr = value.toLocaleString(undefined, {
+								roundingPriority: "lessPrecision",
+								roundingMode: "trunc",
+								useGrouping: numberFormat.includes(","),
+								signDisplay: (numberFormat.includes("+")) ? "always" : "auto",
+								trailingZeroDisplay: (/\.#/.test(numberFormat)) ? "stripIfInteger" : "auto",
+								minimumIntegerDigits: Math.max(decimalsFormat.replace(/[^0]/g, "").length, 1),
+								minimumFractionDigits: minimumFractionDigits,
+								maximumFractionDigits: Math.max(fractionFormat.length, minimumFractionDigits)
+							});
+							result = result.replace(str, numStr);
+						}
+						else
+						{
+							result = result.replace(str, value.toString());
+						}
+					}
+					else if (value instanceof Date)
+					{
+						let dateStr = sourceNode?.attributes.getNamedItem("date-format")?.value;
+						if (!!dateStr)
+						{
+							for (const [regxMatch] of dateStr.matchAll(/D{1,4}|d{1,2}|M{1,4}|m{1,2}|y{4}|y{2}|h{1,2}|n{2}|s{2}/g))
+							{
+								const tag = regxMatch;
+								const numChars = tag.length;
+								let val = "";
+								switch (tag)
+								{
+									case "d":
+									case "dd":
+										val = value.getDate().toString();
+										break;
+									case "D":
+									case "DD":
+									case "DDD":
+									case "DDDD":
+										val = value.toLocaleDateString(locale, { weekday: "long" });
+										if (numChars < 4)
+										{
+											val = val.substring(0, numChars);
+										}
+										break;
+									case "m":
+									case "mm":
+										val = (value.getMonth() + 1).toString();
+										break;
+									case "M":
+									case "MM":
+									case "MMM":
+									case "MMMM":
+										val = value.toLocaleDateString(locale, { month: "long" });
+										if (numChars < 4)
+										{
+											val = val.substring(0, numChars);
+										}
+										break;
+									case "yy":
+										val = value.getFullYear().toString().substring(2, 4);
+										break;
+									case "yyyy":
+										val = value.getFullYear().toString();
+										break;
+									case "h":
+									case "hh":
+										val = value.getHours().toString();
+										break;
+									case "nn":
+										val = value.getMinutes().toString();
+										break;
+									case "ss":
+										val = value.getSeconds().toString();
+										break;
+									default:
+										val = "";
+								}
+								dateStr = dateStr.replace(tag, val.padStart(numChars, "0"));
+							}
+							result = result.replace(str, dateStr);
+						}
+						else
+						{
+							result = result.replace(str, value.toISOString());
+						}
 					}
 					else
 					{
 						result = result.replace(str, value.toString());
 					}
 				}
-				else if (value instanceof Date)
+				else if (str === text)
 				{
-					let dateStr = sourceNode?.attributes.getNamedItem("date-format")?.value;
-					if (!!dateStr)
-					{
-						for (const [regxMatch] of dateStr.matchAll(/D{1,4}|d{1,2}|M{1,4}|m{1,2}|y{4}|y{2}|h{1,2}|n{2}|s{2}/g))
-						{
-							const tag = regxMatch;
-							const numChars = tag.length;
-							let val = "";
-							switch (tag)
-							{
-								case "d":
-								case "dd":
-									val = value.getDate().toString();
-									break;
-								case "D":
-								case "DD":
-								case "DDD":
-								case "DDDD":
-									val = value.toLocaleDateString(locale, { weekday: "long" });
-									if (numChars < 4)
-									{
-										val = val.substring(0, numChars);
-									}
-									break;
-								case "m":
-								case "mm":
-									val = (value.getMonth() + 1).toString();
-									break;
-								case "M":
-								case "MM":
-								case "MMM":
-								case "MMMM":
-									val = value.toLocaleDateString(locale, { month: "long" });
-									if (numChars < 4)
-									{
-										val = val.substring(0, numChars);
-									}
-									break;
-								case "yy":
-									val = value.getFullYear().toString().substring(2, 4);
-									break;
-								case "yyyy":
-									val = value.getFullYear().toString();
-									break;
-								case "h":
-								case "hh":
-									val = value.getHours().toString();
-									break;
-								case "nn":
-									val = value.getMinutes().toString();
-									break;
-								case "ss":
-									val = value.getSeconds().toString();
-									break;
-								default:
-									val = "";
-							}
-							dateStr = dateStr.replace(tag, val.padStart(numChars, "0"));
-						}
-						result = result.replace(str, dateStr);
-					}
-					else
-					{
-						result = result.replace(str, value.toISOString());
-					}
+					return value;
+				}
+				else if (str === text)
+				{
+					return value;
 				}
 				else
 				{
