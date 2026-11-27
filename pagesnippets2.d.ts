@@ -58,7 +58,7 @@ interface PageSnippets<T extends Element = HTMLElement> {
 	 * @returns Paths of snippet groups within the requested group.
 	 */
 	getSnippetGroups(path?: string, recursive?: boolean): Array<string>;
-};
+}
 
 /**
  * Types used in `pageSnippets`.
