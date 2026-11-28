@@ -25,6 +25,12 @@ const pageSnippets = new class
 	#snippets = new Map();
 
 	/**
+	 * List of all imported snippets with their promise state.
+	 * @type {Map<string,Promise<void>>}
+	 */
+	#fetches = new Map();
+
+	/**
 	 * From a snippet key or a path crumb array this returns a normalized key string.
 	 * @param {string} key Snippet name including its path, or an array with an item for each path crumb and the snippets name.
 	 * @returns The normalized snippet key, including a leading slash and its full path.
@@ -107,110 +113,133 @@ const pageSnippets = new class
 	async import (url, headers)
 	{
 		/**
-		 * Returns the normalized path.
-		 * @param {string} path Path to be normalized.
+		 * Resolves a relative path to its base.
+		 * @param {string} base Base path.
+		 * @param {string} path Relative path to be merged into base.
 		 */
-		const normalizePath = (path) =>
+		const resolveRelativePath = (base, path) =>
 		{
 			let result = (/^(http[s]?:\/\/|\/)/.test(path))
 				? path
-				: url.substring(0, url.lastIndexOf("\/") + 1) + path.replace(/^\.\//, "");
+				: base.substring(0, base.lastIndexOf("\/") + 1) + path.replace(/^\.\//, "");
+			return normalizePath(result);
+		};
+		/**
+		 * Normalizes a path (resolves parent directory references; adds preceding `./` to local paths).
+		 * @param {string} path Path to be normalizes
+		 */
+		const normalizePath = (path) =>
+		{
+			let result = path;
+			if (!/^(http[s]?:\/\/|\/)/.test(path))
+			{
+				result = result.replace(/^(\w)/, "./$1");
+			}
 			while (result.includes("../"))
 			{
 				result = result.replace(/[^/]+\/\.\.\//, "");
 			}
-			return result.replace(/^\.\//, "");
+			return result;
 		};
 		/**
 		 * Parses a PageSnippets node. Iterates through all `<ps:snippet>` and `<ps:snippet-group>` nodes.
+		 * Fetches all `<ps:require>` prerequisites.
 		 * Adds all referenced `<ps:stylesheet>`s and `<ps:script>`s to the HTML document.
-		 *
-		 * Warns to console if unexpected or disallowed elements are encountered.
-		 *
 		 * @param {Element} node PageSnippet XML node to be parsed.
 		 * @param {string} groupName _ps:snippet-group_ name where this node belongs to. Empty string if it is located at the root.
 		 * @param {string} origin Call history that lead to the node that is about to be parsed.
 		 */
 		const parse = async (node, groupName, origin) =>
 		{
-			for (const childNode of node.children)
+			// Read "ps:snippet-group" and "ps:snippet" first before importing requires and scripts.
+			for (const subset of [["snippet-group", "snippet"], ["require", "script", "stylesheet"]])
 			{
-				if (childNode.namespaceURI === this.PS_NAMESPACE_URI)
+				for (const childNode of node.children)
 				{
-					switch (childNode.localName)
+					if ((childNode.namespaceURI === this.PS_NAMESPACE_URI) && subset.includes(childNode.localName))
 					{
-						case "require":
-							await this.import(normalizePath(childNode.getAttribute("src")));
-							break;
-						case "script":
-							const scriptSrc = normalizePath(childNode.getAttribute("src"));
-							if (!document.querySelector(`script[src="${scriptSrc}"]`))
-							{
-								await new Promise((resolve, reject) =>
+						switch (childNode.localName)
+						{
+							case "require":
+								const requieSrc = resolveRelativePath(url, childNode.getAttribute("src"));
+								if (!this.#fetches.has(requieSrc))
 								{
-									const scriptElement = document.createElement("script");
-									scriptElement.addEventListener("load", () => resolve());
-									scriptElement.addEventListener("error", (ev) =>
+									await this.import(requieSrc);
+								}
+								break;
+							case "script":
+								const scriptSrc = resolveRelativePath(url, childNode.getAttribute("src"));
+								if (!document.querySelector(`script[src="${scriptSrc}"]`))
+								{
+									await new Promise((resolve, reject) =>
 									{
-										console.error(`Error while loading "${scriptSrc}"\n${this.#traceToString(this.#updateCallHistory(ev.target, url, ""))}`);
-										reject(new Error(`Failed to load script: ${scriptSrc}`));
+										const scriptElement = document.createElement("script");
+										scriptElement.addEventListener("load", () => resolve());
+										scriptElement.addEventListener("error", (ev) =>
+										{
+											console.error(`Error while loading "${scriptSrc}"\n${this.#traceToString(this.#updateCallHistory(ev.target, url, ""))}`);
+											reject(new Error(`Failed to load script: ${scriptSrc}`));
+										});
+										scriptElement.setAttribute("src", scriptSrc);
+										document.head.appendChild(scriptElement);
 									});
-									scriptElement.setAttribute("src", scriptSrc);
-									document.head.appendChild(scriptElement);
-								});
-							}
-							break;
-						case "snippet":
-							{
-								const snippetKey = `${groupName}/${childNode.getAttribute("name")}`;
-								this.#snippets.set(snippetKey, {
-									source: normalizePath(url),
-									key: snippetKey,
-									namespace: childNode.firstElementChild.namespaceURI || this.HTML_NAMESPACE_URI,
-									data: childNode.firstElementChild
-								});
-							}
-							break;
-						case "snippet-group":
-							const childGroupName = childNode.getAttribute("name");
-							const location = this.#updateCallHistory(childNode, url, origin);
-							await parse(childNode, `${groupName}/${childGroupName}`, location);
-							break;
-						case "stylesheet":
-							const stylesheetSrc = normalizePath(childNode.getAttribute("src"));
-							if (!document.querySelector(`link[rel="stylesheet"][href="${stylesheetSrc}"]`))
-							{
-								const styleNode = document.createElement("link");
-								styleNode.setAttribute("rel", "stylesheet");
-								styleNode.setAttribute("href", stylesheetSrc);
-								document.head.appendChild(styleNode);
-							}
-							break;
+								}
+								break;
+							case "snippet":
+								{
+									const snippetKey = `${groupName}/${childNode.getAttribute("name")}`;
+									this.#snippets.set(snippetKey, {
+										source: normalizePath(url),
+										key: snippetKey,
+										namespace: childNode.firstElementChild.namespaceURI || this.HTML_NAMESPACE_URI,
+										data: childNode.firstElementChild
+									});
+								}
+								break;
+							case "snippet-group":
+								const childGroupName = childNode.getAttribute("name");
+								const location = this.#updateCallHistory(childNode, url, origin);
+								await parse(childNode, `${groupName}/${childGroupName}`, location);
+								break;
+							case "stylesheet":
+								const stylesheetSrc = resolveRelativePath(url, childNode.getAttribute("src"));
+								if (!document.querySelector(`link[rel="stylesheet"][href="${stylesheetSrc}"]`))
+								{
+									const styleNode = document.createElement("link");
+									styleNode.setAttribute("rel", "stylesheet");
+									styleNode.setAttribute("href", stylesheetSrc);
+									document.head.appendChild(styleNode);
+								}
+								break;
+						}
 					}
 				}
 			}
 		};
 		const normalizedUrl = normalizePath(url);
-		if (Array.from(this.#snippets.values()).some(v => v.source === normalizedUrl))
+		if (this.#fetches.has(normalizedUrl))
 		{
 			console.debug(`PageSnippet "${url}" is already imported.`);
-			return;
 		}
 		else
 		{
-			const response = await fetch(url, { headers: headers });
-			if (response.status !== 200)
+			this.#fetches.set(normalizedUrl, (async () =>
 			{
-				throw new ReferenceError(`Server returned ${response.status} (${response.statusText}) when trying to fetch ${response.url}`);
-			}
-			const data = await response.text();
-			const xmlDocument = new DOMParser().parseFromString(data, "text/xml");
-			if (!((xmlDocument.documentElement.namespaceURI === this.PS_NAMESPACE_URI) && (xmlDocument.documentElement.localName === "pagesnippets")))
-			{
-				throw new Error(`"${url}" is not a PageSnippets XML-document.`);
-			}
-			await parse(xmlDocument.firstElementChild, "", "");
+				const response = await fetch(normalizedUrl, { headers: headers });
+				if (response.status !== 200)
+				{
+					throw new ReferenceError(`Server returned ${response.status} (${response.statusText}) when trying to fetch ${response.url}`);
+				}
+				const data = await response.text();
+				const xmlDocument = new DOMParser().parseFromString(data, "text/xml");
+				if (!((xmlDocument.documentElement.namespaceURI === this.PS_NAMESPACE_URI) && (xmlDocument.documentElement.localName === "pagesnippets")))
+				{
+					throw new Error(`"${url}" is not a PageSnippets XML-document.`);
+				}
+				await parse(xmlDocument.firstElementChild, "", "");
+			})());
 		}
+		return this.#fetches.get(normalizedUrl);
 	}
 
 	/**
