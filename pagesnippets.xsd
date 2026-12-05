@@ -18,9 +18,9 @@
 						<xsd:attribute type="xsd:string" name="src" use="required" />
 					</xsd:complexType>
 				</xsd:element>
-				<xsd:element name="require">
+				<xsd:element name="import">
 					<xsd:complexType>
-						<xsd:attribute type="xsd:string" name="src" use="required" />
+						<xsd:attribute type="xsd:string" name="url" use="required" />
 					</xsd:complexType>
 				</xsd:element>
 				<xsd:element ref="ps:snippet" />

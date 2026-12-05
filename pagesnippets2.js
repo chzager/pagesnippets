@@ -143,7 +143,7 @@ const pageSnippets = new class
 		};
 		/**
 		 * Parses a PageSnippets node. Iterates through all `<ps:snippet>` and `<ps:snippet-group>` nodes.
-		 * Fetches all `<ps:require>` prerequisites.
+		 * Fetches all `<ps:import>` references.
 		 * Adds all referenced `<ps:stylesheet>`s and `<ps:script>`s to the HTML document.
 		 * @param {Element} node PageSnippet XML node to be parsed.
 		 * @param {string} groupName _ps:snippet-group_ name where this node belongs to. Empty string if it is located at the root.
@@ -151,8 +151,8 @@ const pageSnippets = new class
 		 */
 		const parse = async (node, groupName, origin) =>
 		{
-			// Read "ps:snippet-group" and "ps:snippet" first before importing requires and scripts.
-			for (const subset of [["snippet-group", "snippet"], ["require", "script", "stylesheet"]])
+			// Read "ps:snippet-group" and "ps:snippet" first before fetching imports and scripts.
+			for (const subset of [["snippet-group", "snippet"], ["import", "script", "stylesheet"]])
 			{
 				for (const childNode of node.children)
 				{
@@ -160,11 +160,11 @@ const pageSnippets = new class
 					{
 						switch (childNode.localName)
 						{
-							case "require":
-								const requieSrc = resolveRelativePath(url, childNode.getAttribute("src"));
-								if (!this.#fetches.has(requieSrc))
+							case "import":
+								const importUrl = resolveRelativePath(url, childNode.getAttribute("url"));
+								if (!this.#fetches.has(importUrl))
 								{
-									await this.import(requieSrc);
+									await this.import(importUrl);
 								}
 								break;
 							case "script":
