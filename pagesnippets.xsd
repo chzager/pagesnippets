@@ -1,4 +1,10 @@
-<xsd:schema attributeFormDefault="unqualified" elementFormDefault="qualified" targetNamespace="https://github.com/chzager/pagesnippets" xmlns:xsd="http://www.w3.org/2001/XMLSchema" xmlns:ps="https://github.com/chzager/pagesnippets">
+<xsd:schema
+	version="2.5"
+	attributeFormDefault="unqualified"
+	elementFormDefault="qualified"
+	targetNamespace="https://github.com/chzager/pagesnippets"
+	xmlns:xsd="http://www.w3.org/2001/XMLSchema"
+	xmlns:ps="https://github.com/chzager/pagesnippets">
 	<xsd:element name="pagesnippets">
 		<xsd:complexType>
 			<xsd:choice minOccurs="0" maxOccurs="unbounded">
@@ -68,10 +74,11 @@
 				<xsd:element ref="ps:if" maxOccurs="unbounded" />
 				<xsd:element name="else" type="ps:ctContent" minOccurs="0" />
 			</xsd:sequence>
-			<xsd:attribute name="mode" default="strict">
+			<xsd:attribute name="mode">
 				<xsd:simpleType>
 					<xsd:restriction base="xsd:string">
-						<xsd:pattern value="strict|lax" />
+						<xsd:enumeration value="strict" />
+						<xsd:enumeration value="lax" />
 					</xsd:restriction>
 				</xsd:simpleType>
 			</xsd:attribute>
